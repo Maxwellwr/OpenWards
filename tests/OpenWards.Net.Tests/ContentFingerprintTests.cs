@@ -35,4 +35,12 @@ public class ContentFingerprintTests
         Assert.Equal(ContentFingerprint.Describe(new HashSet<int> { 1, 2, 3 }), ContentFingerprint.Describe(new HashSet<int> { 3, 2, 1 }));
         Assert.NotEqual(ContentFingerprint.Describe(new[] { 1, 2 }), ContentFingerprint.Describe(new[] { 2, 1 }));
     }
+
+    [Fact]
+    public void StringsCannotRunIntoTheirNeighbours()
+    {
+        Assert.NotEqual(ContentFingerprint.Describe(new[] { "a\",\"b" }), ContentFingerprint.Describe(new[] { "a", "b" }));
+        Assert.NotEqual(ContentFingerprint.Describe(new Dictionary<string, string> { ["a:b"] = "c" }), ContentFingerprint.Describe(new Dictionary<string, string> { ["a"] = "b:c" }));
+        Assert.NotEqual(ContentFingerprint.Describe(new[] { "\\" }), ContentFingerprint.Describe(new[] { "\\\\" }));
+    }
 }
