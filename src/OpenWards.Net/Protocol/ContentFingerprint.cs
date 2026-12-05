@@ -50,7 +50,8 @@ public static class ContentFingerprint
                 text.Append('~');
                 return;
             case string s:
-                text.Append('"').Append(s.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)).Append('"');
+                // Length-prefixed rather than escaped: the length says where the string ends, whatever it holds.
+                text.Append('"').Append(s.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(s).Append('"');
                 return;
             case Enum e:
                 text.Append(e.GetType().Name).Append('.').Append(e.ToString());
