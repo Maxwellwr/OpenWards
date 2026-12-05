@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Sockets;
 using OpenWards.Content.Interface;
 using OpenWards.Net.Lockstep;
+using OpenWards.Net.Protocol;
 using OpenWards.Net.Transport;
 using OpenWards.Sim;
 using OpenWards.Sim.Commands;
@@ -64,6 +66,46 @@ public class TcpLockstepTests
         connection.Dispose();
 
         Assert.False(connection.IsConnected);
+    }
+
+    [Fact]
+    public async Task A_connection_fails_when_a_message_cannot_be_handled_for_any_reason()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            using var client = await TcpConnection.ConnectAsync("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port, cancellation);
+            using var server = TcpConnection.FromAccepted(
+                await listener.AcceptTcpClientAsync(cancellation),
+                _ => throw new ArgumentException("Not a message this test can decode."));
+
+            client.Send(new ChatRequestMessage("hello"));
+            await server.Reading.WaitAsync(Timeout, cancellation);
+
+            Assert.False(server.IsConnected);
+            Assert.Equal("Not a message this test can decode.", server.Error);
+        }
+        finally
+        {
+            listener.Stop();
+            listener.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Disposing_a_connection_is_not_an_error()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        using var listener = new TcpConnectionListener(IPAddress.Loopback, 0);
+        var connection = await TcpConnection.ConnectAsync("127.0.0.1", listener.Port, cancellation);
+
+        connection.Dispose();
+        await connection.Reading.WaitAsync(Timeout, cancellation);
+
+        Assert.False(connection.IsConnected);
+        Assert.Null(connection.Error);
     }
 
     /// <summary>Processes messages and steps the given clients until the condition holds.</summary>
